@@ -16,5 +16,12 @@ firebase_keys = {
     "appId": "1:4645620587:web:753c80e920286f1adada2e"
 }
 
-print("Render backend is awake. Database keys locked in.")
+@app.route('/')
+def home():
+    return "Movie Engine is awake and Firebase keys are locked in!"
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
 
