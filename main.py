@@ -1,5 +1,12 @@
 # main.py
 
+
+from flask import Flask
+import os
+
+app = Flask(__name__)
+
+
 firebase_keys = {
     "apiKey": "AIzaSyBP3E9bEJjGy0lmUZa6WaQc3qFATq-rRXM",
     "authDomain": "otakupulse-db.firebaseapp.com",
