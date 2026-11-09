@@ -14,13 +14,16 @@ def get_ai_recommendations(prompt):
     for key in api_keys:
         try:
             genai.configure(api_key=key)
-            model = genai.GenerativeModel('gemini-2.5-flash') 
+            # Updated to Google's supported model to fix the 404 error
+            model = genai.GenerativeModel('gemini-1.5-flash') 
             response = model.generate_content(prompt)
             return response.text
         except Exception as e:
-            if "429" in str(e) or "quota" in str(e): continue 
+            # If quota is exceeded, jump to the next API key
+            if "429" in str(e) or "quota" in str(e).lower(): continue 
             else: return f"API Error: {str(e)}"
-    return "Error: Rate limits hit."
+            
+    return "Error: Rate limits hit on all keys."
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
