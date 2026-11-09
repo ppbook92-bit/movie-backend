@@ -193,8 +193,35 @@ def format_batch_html(batch_movies, part_number, total_parts=7):
     return html
 # === END OF BLOCK 4 ===
 # ==========================================
-# === BLOCK 5: MAIN CHAT ROUTER          ===
+# === BLOCK 5: ROLLING VAULT & ROUTER    ===
 # ==========================================
+import random
+
+def merge_and_shuffle_vault(old_vault_chunks, new_movies_list, watched_list):
+    """Combines unwatched old movies with new AI movies, shuffles them, and creates new 5-movie blocks."""
+    unwatched_pool = []
+    
+    # 1. Extract all movies from previous vault that haven't been watched
+    for chunk in old_vault_chunks:
+        for movie in chunk:
+            is_watched = any(watched_item in movie for watched_item in watched_list)
+            if not is_watched and movie not in unwatched_pool:
+                unwatched_pool.append(movie)
+                
+    # 2. Add the brand new 35 movies (making sure they aren't watched either)
+    for movie in new_movies_list:
+        is_watched = any(watched_item in movie for watched_item in watched_list)
+        if not is_watched and movie not in unwatched_pool:
+            unwatched_pool.append(movie)
+            
+    # 3. Shuffle the massive combined pool
+    random.shuffle(unwatched_pool)
+    
+    # 4. Slice the new massive pool into new parts of 5
+    new_chunks = [unwatched_pool[i:i + 5] for i in range(0, len(unwatched_pool), 5)]
+    
+    return new_chunks
+
 @app.route('/api/chat', methods=['POST'])
 def chat():
     data = request.json or {}
@@ -217,7 +244,7 @@ def chat():
         if item and item not in watched_list:
             watched_list.append(item)
 
-    # 3. Check if user wants the next part of their existing 7-part vault
+    # 3. Check if user wants the next part of their existing compounding vault
     trigger_words = ["next", "more", "next part", "next batch", "next 5"]
     if user_input.lower() in trigger_words and vault and current_part < len(vault):
         next_batch = vault[current_part]
@@ -235,29 +262,35 @@ def chat():
     user_db["psychological_map"] = updated_map
     user_db["watched_list"] = watched_list
 
-    # 5. Decide whether to ask a follow-up question or generate 35 movies (Block 4)
+    # 5. Decide whether to ask a follow-up question or generate fresh movies (Block 4)
     result = decide_or_generate(updated_map, user_input, watched_list)
 
     if result["type"] == "question":
         save_user_db(license_key, user_db)
         return jsonify({"status": "success", "data": result["content"]})
 
-    # 6. If 35 movies were generated, store all 7 parts in Firebase & show Part 1
-    parts = result["parts"]
-    if not parts:
+    # 6. If new movies generated, compound them with the old unwatched vault, shuffle, & store!
+    new_movies = []
+    for chunk in result["parts"]:
+        new_movies.extend(chunk)
+        
+    if not new_movies:
         return jsonify({"status": "success", "data": "Tell me a bit more about the vibe or movie you want."})
 
-    user_db["movie_vault"] = parts
+    # Run the Shuffler logic
+    compounded_vault = merge_and_shuffle_vault(vault, new_movies, watched_list)
+
+    user_db["movie_vault"] = compounded_vault
     user_db["current_part"] = 1
     save_user_db(license_key, user_db)
 
-    html_out = format_batch_html(parts[0], 1, len(parts))
+    # Show the very first block of the newly compounded vault
+    html_out = format_batch_html(compounded_vault[0], 1, len(compounded_vault))
     return jsonify({"status": "success", "data": html_out})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 10000))
     app.run(host='0.0.0.0', port=port)
 # === END OF BLOCK 5 ===
-
 
 
