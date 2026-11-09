@@ -230,7 +230,15 @@ def merge_and_shuffle_vault(old_vault_chunks, new_movies_list, watched_list):
     
     return new_chunks
 
-@app.route('/api/chat', methods=['POST'])
+@app.route('/api/chat', methods=['POST', 'OPTIONS'])
+def chat():
+    # 0. Instantly approve the browser's CORS security check
+    if request.method == "OPTIONS":
+        return jsonify({"status": "success"}), 200
+
+    data = request.json or {}
+    license_key = data.get("license_key", "").strip()
+    # ... (Keep the rest of your chat code exactly as it is below this)
 def chat():
     data = request.json or {}
     license_key = data.get("license_key", "").strip()
