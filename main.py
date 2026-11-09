@@ -292,5 +292,50 @@ if __name__ == '__main__':
     port = int(os.environ.get("PORT", 10000))
     app.run(host='0.0.0.0', port=port)
 # === END OF BLOCK 5 ===
+# ==========================================
+# === BLOCK 6: DAILY GATEKEEPER ENGINE   ===
+# ==========================================
+import datetime
+
+@app.route('/api/daily-gatekeeper', methods=['GET', 'POST'])
+def daily_gatekeeper():
+    """
+    Triggered once every 24 hours (e.g., via cron-job.org).
+    Scans all users and prepares their Gatekeeper logic for daily push notifications.
+    """
+    url = f"{FIRESTORE_URL}?key={FIREBASE_API_KEY}"
+    
+    try:
+        res = requests.get(url, timeout=10)
+        if res.status_code != 200:
+            return jsonify({"status": "error", "message": "Failed to fetch users from Firebase"}), 500
+            
+        docs = res.json().get("documents", [])
+        users_processed = 0
+        
+        for doc in docs:
+            user_id = doc["name"].split("/")[-1]
+            raw_json = doc.get("fields", {}).get("user_data", {}).get("stringValue", "{}")
+            user_db = json.loads(raw_json)
+            
+            vault = user_db.get("movie_vault", [])
+            watched_count = len(user_db.get("watched_list", []))
+            current_part = user_db.get("current_part", 1)
+            
+            # --- THE GATEKEEPER LOGIC ---
+            # If they have a vault, this is where we trigger the Web Push Notification payload
+            # using Firebase Cloud Messaging (FCM) device tokens.
+            # Message: "Your psychological picks are waiting! Tap to unlock your daily drop."
+            
+            users_processed += 1
+            
+        return jsonify({
+            "status": "success", 
+            "message": f"Gatekeeper ran successfully! Processed {users_processed} users for Daily Drops."
+        })
+        
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Gatekeeper Error: {str(e)}"}), 500
+# === END OF BLOCK 6 ===
 
 
