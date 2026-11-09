@@ -1,15 +1,23 @@
-# ==========================================
-# === BLOCK 1: SETUP & FIREBASE DATABASE ===
-# ==========================================
+from flask import Flask, request, jsonify
+from flask_cors import CORS
 import os
 import json
 import requests
-from flask import Flask, request, jsonify
-from flask_cors import CORS
-import google.generativeai as genai
+import random
+import datetime
 
 app = Flask(__name__)
-CORS(app)
+# Explicitly force CORS to allow all connections from your frontend
+CORS(app, resources={r"/*": {"origins": "*"}})
+
+# Health check route for your cron-job
+@app.route('/', methods=['GET'])
+def health_check():
+    return "WatchWorthy Backend is awake and ready!", 200
+
+# ==========================================
+# (Keep your Firebase variables below this line exactly as they are)
+
 
 # Your exact otakupulse-db Firebase details
 FIREBASE_PROJECT_ID = "otakupulse-db"
