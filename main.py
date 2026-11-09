@@ -6,10 +6,10 @@ import google.generativeai as genai
 app = Flask(__name__)
 CORS(app) 
 
-# 100% Free Tier active models in order of priority
+# Ordered for maximum speed first (Lite has 0 thinking delay = ~2 sec response)
 FREE_MODELS = [
-    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
     'gemini-3.6-flash'
 ]
 
@@ -24,13 +24,15 @@ def get_ai_recommendations(conversation_history):
     
     {conversation_history}
     
-    Rule 1: If the user's latest message is vague (e.g., "suggest movies"), ask exactly ONE natural conversational question to find out what they watched recently or what vibe they want. Do NOT generate movies yet.
-    Rule 2: If the user HAS provided enough detail (e.g., they named specific movies/shows they like and the vibe they want), IMMEDIATELY generate exactly 35 highly-specific recommendations.
-    Rule 3: If you are generating the 35 movies, do NOT output introductory text. Just output the 35 titles with a 1-sentence punchy reason for each, formatted cleanly with HTML <br> tags.
+    Rule 1: If the user only gave a vague request (e.g., "suggest anime"), ask what they watched recently. If they already named a movie/anime but didn't explain what vibe they liked, ask ONE short question about what specific vibe or aesthetic they liked about it. Do NOT generate movies yet.
+    Rule 2: If the user HAS provided both a movie/show reference AND the vibe/aesthetic they want, IMMEDIATELY generate exactly 35 highly-specific, non-mainstream recommendations.
+    Rule 3: CRITICAL FORMAT FOR THE 35 MOVIES: When generating the 35 recommendations, start your response with the exact tag [BATCH_35] on the very first line. Do NOT write any intro or outro text. List each recommendation numbered 1 to 35 with a 1-sentence punchy reason, separated by the exact symbol ||| between each item.
+    Example format:
+    [BATCH_35]
+    1. <b>Title (Year)</b> - One sentence reason.|||2. <b>Title (Year)</b> - One sentence reason.|||3. <b>Title (Year)</b> - One sentence reason.
     """
 
     last_error = ""
-    # Rotate through each API key and each free model if rate limits hit
     for key in api_keys:
         genai.configure(api_key=key)
         for model_name in FREE_MODELS:
