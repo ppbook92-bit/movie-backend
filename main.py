@@ -5,6 +5,7 @@ import json
 import requests
 import random
 import datetime
+import google.generativeai as genai
 
 app = Flask(__name__)
 # Explicitly force CORS to allow all connections from your frontend
@@ -16,10 +17,8 @@ def health_check():
     return "WatchWorthy Backend is awake and ready!", 200
 
 # ==========================================
-# (Keep your Firebase variables below this line exactly as they are)
-
-
-# Your exact otakupulse-db Firebase details
+# === BLOCK 1: FIREBASE CONFIG           ===
+# ==========================================
 FIREBASE_PROJECT_ID = "otakupulse-db"
 FIREBASE_API_KEY = "AIzaSyBP3E9bEJjGy0lmUZa6WaQc3qFATq-rRXM"
 FIRESTORE_URL = f"https://firestore.googleapis.com/v1/projects/{FIREBASE_PROJECT_ID}/databases/(default)/documents/users"
@@ -60,13 +59,7 @@ def save_user_db(user_id, data_dict):
     except Exception as e:
         print(f"Firebase Write Error: {e}")
         return False
-# === END OF BLOCK 1 ===
 
-
-# Temporary server runner so Render doesn't crash while we build Block 2
-if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host='0.0.0.0', port=port)
 # ==========================================
 # === BLOCK 2: GEMINI AI ENGINE          ===
 # ==========================================
@@ -99,7 +92,7 @@ def ask_gemini(prompt):
                     return f"API Error: {last_error}"
 
     return f"Error: All keys/models exhausted. Last error: {last_error}"
-# === END OF BLOCK 2 ===
+
 # ==========================================
 # === BLOCK 3: PSYCHOLOGICAL MAP BUILDER ===
 # ==========================================
@@ -135,7 +128,7 @@ def update_psychological_map(current_map, new_user_input, watched_list):
         return current_map
         
     return updated_map
-# === END OF BLOCK 3 ===
+
 # ==========================================
 # === BLOCK 4: 35-MOVIE SLICER & VAULT   ===
 # ==========================================
@@ -199,12 +192,10 @@ def format_batch_html(batch_movies, part_number, total_parts=7):
     else:
         html += "<div style='font-size:0.85rem; color:#00ffcc; margin-top:8px;'>You finished all 7 parts! Tell me what vibe you want next to generate a fresh vault.</div>"
     return html
-# === END OF BLOCK 4 ===
+
 # ==========================================
 # === BLOCK 5: ROLLING VAULT & ROUTER    ===
 # ==========================================
-import random
-
 def merge_and_shuffle_vault(old_vault_chunks, new_movies_list, watched_list):
     """Combines unwatched old movies with new AI movies, shuffles them, and creates new 5-movie blocks."""
     unwatched_pool = []
@@ -236,10 +227,6 @@ def chat():
     if request.method == "OPTIONS":
         return jsonify({"status": "success"}), 200
 
-    data = request.json or {}
-    license_key = data.get("license_key", "").strip()
-    # ... (Keep the rest of your chat code exactly as it is below this)
-def chat():
     data = request.json or {}
     license_key = data.get("license_key", "").strip()
     user_input = data.get("user_input", "").strip()
@@ -304,15 +291,9 @@ def chat():
     html_out = format_batch_html(compounded_vault[0], 1, len(compounded_vault))
     return jsonify({"status": "success", "data": html_out})
 
-if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host='0.0.0.0', port=port)
-# === END OF BLOCK 5 ===
 # ==========================================
 # === BLOCK 6: DAILY GATEKEEPER ENGINE   ===
 # ==========================================
-import datetime
-
 @app.route('/api/daily-gatekeeper', methods=['GET', 'POST'])
 def daily_gatekeeper():
     """
@@ -352,6 +333,10 @@ def daily_gatekeeper():
         
     except Exception as e:
         return jsonify({"status": "error", "message": f"Gatekeeper Error: {str(e)}"}), 500
-# === END OF BLOCK 6 ===
 
-
+# ==========================================
+# === SERVER LAUNCHER (MUST BE AT THE VERY BOTTOM) ===
+# ==========================================
+if __name__ == '__main__':
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host='0.0.0.0', port=port)
