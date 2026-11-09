@@ -139,22 +139,22 @@ def decide_or_generate(psych_map, user_input, watched_list):
     curator_prompt = f"""
     You are the WatchWorthy Curator.
     
-    USER PSYCHOLOGICAL MAP (Their overall taste/flavor):
+    USER PSYCHOLOGICAL MAP (Their overall flavor):
     {psych_map}
     
-    ALREADY WATCHED (DO NOT RECOMMEND THESE):
+    ALREADY WATCHED:
     {watched_str}
     
     LATEST USER INPUT (Their immediate demand):
     "{user_input}"
     
-    CRITICAL MANDATE: The LATEST USER INPUT is absolute law. 
-    - If the user asks for a specific genre, era, or vibe (like "horror" or "underrated classic"), you MUST provide exactly that genre. 
-    - Use their PSYCHOLOGICAL MAP only to tailor *the style* of that genre. (For example: if their map shows they like nostalgic/emotional anime, and they ask for "horror", give them atmospheric, psychological, or melancholic horror. Do NOT give them romance or slice-of-life just because it is in their map).
-    - If the user simply says something vague like "more" or "give me recommendations", rely entirely on the PSYCHOLOGICAL MAP.
+    CRITICAL MANDATE - ZERO TOLERANCE:
+    1. The LATEST USER INPUT is absolute law. If they ask for a genre like "horror", ALL 35 TITLES MUST BE THAT EXACT GENRE. 
+    2. ZERO PADDING: You are strictly forbidden from padding the list with other genres from their map just to hit the 35 count. If you run out of obvious choices, dig into highly obscure, international, or indie titles of the REQUESTED GENRE.
+    3. The Psychological Map is ONLY for styling the requested genre. Do not include romance or slice-of-life unless they explicitly asked for it today.
 
     RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. Format each item as:
-    <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request, tailored by their psychological vibe.
+    <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
     Separate each of the 35 items strictly with the symbol |||
     
     RULE 3: If you absolutely must ask ONE short question to narrow down their request, start your response with [QUESTION].
