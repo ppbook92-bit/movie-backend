@@ -9,9 +9,7 @@ CORS(app)
 def get_ai_recommendations(prompt):
     raw_keys = os.getenv("GEMINI_KEYS", "")
     api_keys = [k.strip() for k in raw_keys.split(",") if k.strip()]
-    
-    if not api_keys:
-        return "Error: No API keys found in Render environment."
+    if not api_keys: return "Error: No API keys found."
 
     for key in api_keys:
         try:
@@ -20,33 +18,26 @@ def get_ai_recommendations(prompt):
             response = model.generate_content(prompt)
             return response.text
         except Exception as e:
-            error_msg = str(e).lower()
-            if "429" in error_msg or "quota" in error_msg or "exhausted" in error_msg:
-                continue 
-            else:
-                return f"API Error: {str(e)}"
-    
-    return "Error: All available API keys have hit their rate limits."
+            if "429" in str(e) or "quota" in str(e): continue 
+            else: return f"API Error: {str(e)}"
+    return "Error: Rate limits hit."
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
     data = request.json
-    
-    license_key = data.get("license_key")
-    if not license_key:
-        return jsonify({"status": "error", "message": "License Key required."}), 401
+    if not data.get("license_key"): return jsonify({"status": "error", "message": "Key required."}), 401
         
     user_input = data.get("user_input", "")
     watched_movies = data.get("watched_movies", "")
     liked_traits = data.get("liked_traits", "")
 
-    # Phase 1: Smart Name Check
+    # Phase 1: Bulletproof Name Check
     if not watched_movies:
-        # Micro-check to see if they already mentioned a title
-        check_prompt = f"Does the following text contain the specific name of a movie, anime, or TV show? Text: '{user_input}'. Reply ONLY with 'YES' or 'NO'."
+        check_prompt = f"You are a boolean classifier. Does this text mention a specific movie, anime, or show title? Text: '{user_input}'. Output exactly one word: YES or NO."
         is_movie = get_ai_recommendations(check_prompt).strip().upper()
         
-        if "YES" in is_movie:
+        # If it says YES or if the user typed a long descriptive sentence, skip Question 1
+        if "YES" in is_movie or len(user_input.split()) > 6:
             return jsonify({
                 "status": "intercept", 
                 "skip_to_step": 3, 
@@ -62,27 +53,21 @@ def chat():
     if not liked_traits:
         return jsonify({
             "status": "intercept", 
-            "message": "What specifically did you like about those?"
+            "message": "What specifically did you like about it?"
         })
 
     # Phase 3: The Super-Prompt
     super_prompt = f"""
     Act as an expert, underground anime and film curator. 
-    The user is looking for: {user_input}
-    They have already watched: {watched_movies if watched_movies else user_input}
-    What they specifically liked about those is: {liked_traits}
-    
-    Based on this psychological profile, generate exactly 35 highly-specific movie or anime recommendations. 
-    Do not include mainstream fluff. Return only the list of 35 titles with a 1-sentence punchy reason for each.
-    Format with clean HTML <br> tags instead of markdown.
+    The user wants: {user_input}
+    They watched: {watched_movies if watched_movies else user_input}
+    They liked: {liked_traits}
+    Generate exactly 35 highly-specific recommendations. 
+    Return only the list of 35 titles with a 1-sentence punchy reason for each. Format with clean HTML <br> tags.
     """
     
     ai_response = get_ai_recommendations(super_prompt)
-    
-    return jsonify({
-        "status": "success",
-        "data": ai_response
-    })
+    return jsonify({"status": "success", "data": ai_response})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 10000))
