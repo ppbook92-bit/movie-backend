@@ -26,7 +26,8 @@ def get_ai_recommendations(conversation_history):
         try:
             genai.configure(api_key=key)
             # Using the absolute latest model string so it never 404s
-            model = genai.GenerativeModel('gemini-1.5-flash-latest') 
+            model = genai.GenerativeModel('gemini-pro') 
+
             response = model.generate_content(super_prompt)
             return response.text
         except Exception as e:
