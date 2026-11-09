@@ -6,29 +6,18 @@ import google.generativeai as genai
 app = Flask(__name__)
 CORS(app) 
 
-def get_working_model():
-    """Finds the exact model name supported by your API key automatically."""
-    try:
-        available = [
-            m.name for m in genai.list_models() 
-            if 'generateContent' in m.supported_generation_methods
-        ]
-        # Prefer flash models first for speed and quota
-        for m in available:
-            if 'flash' in m.lower():
-                return m
-        # Fallback to the first available text model
-        if available:
-            return available[0]
-    except Exception:
-        pass
-    return 'models/gemini-3.8-flash'
+# 100% Free Tier active models in order of priority
+FREE_MODELS = [
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash'
+]
 
 def get_ai_recommendations(conversation_history):
     raw_keys = os.getenv("GEMINI_KEYS", "")
     api_keys = [k.strip() for k in raw_keys.split(",") if k.strip()]
     if not api_keys: 
-        return "Error: No API keys found."
+        return "Error: No API keys found in Render environment."
 
     super_prompt = f"""
     You are the WatchWorthy Curator. Read the conversation history below:
@@ -40,20 +29,23 @@ def get_ai_recommendations(conversation_history):
     Rule 3: If you are generating the 35 movies, do NOT output introductory text. Just output the 35 titles with a 1-sentence punchy reason for each, formatted cleanly with HTML <br> tags.
     """
 
+    last_error = ""
+    # Rotate through each API key and each free model if rate limits hit
     for key in api_keys:
-        try:
-            genai.configure(api_key=key)
-            model_name = get_working_model()
-            model = genai.GenerativeModel(model_name) 
-            response = model.generate_content(super_prompt)
-            return response.text
-        except Exception as e:
-            if "429" in str(e) or "quota" in str(e).lower(): 
-                continue 
-            else: 
-                return f"API Error: {str(e)}"
+        genai.configure(api_key=key)
+        for model_name in FREE_MODELS:
+            try:
+                model = genai.GenerativeModel(model_name) 
+                response = model.generate_content(super_prompt)
+                return response.text
+            except Exception as e:
+                last_error = str(e)
+                if "429" in last_error or "quota" in last_error.lower() or "404" in last_error:
+                    continue
+                else:
+                    return f"API Error: {last_error}"
             
-    return "Error: Rate limits hit on all keys."
+    return f"Error: All free models/keys exhausted. Last error: {last_error}"
 
 @app.route('/api/chat', methods=['POST'])
 def chat():
