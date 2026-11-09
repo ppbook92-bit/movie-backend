@@ -59,3 +59,37 @@ def save_user_db(user_id, data_dict):
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 10000))
     app.run(host='0.0.0.0', port=port)
+# ==========================================
+# === BLOCK 2: GEMINI AI ENGINE          ===
+# ==========================================
+FREE_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash'
+]
+
+def ask_gemini(prompt):
+    """Sends any prompt to Gemini using multi-key rotation and fast free models."""
+    raw_keys = os.getenv("GEMINI_KEYS", "")
+    api_keys = [k.strip() for k in raw_keys.split(",") if k.strip()]
+    if not api_keys:
+        return "Error: No API keys found in Render environment."
+
+    last_error = ""
+    for key in api_keys:
+        genai.configure(api_key=key)
+        for model_name in FREE_MODELS:
+            try:
+                model = genai.GenerativeModel(model_name)
+                response = model.generate_content(prompt)
+                return response.text.strip()
+            except Exception as e:
+                last_error = str(e)
+                if "429" in last_error or "quota" in last_error.lower() or "404" in last_error:
+                    continue
+                else:
+                    return f"API Error: {last_error}"
+
+    return f"Error: All keys/models exhausted. Last error: {last_error}"
+# === END OF BLOCK 2 ===
+
