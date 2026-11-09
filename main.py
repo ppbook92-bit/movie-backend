@@ -138,18 +138,26 @@ def decide_or_generate(psych_map, user_input, watched_list):
     
     curator_prompt = f"""
     You are the WatchWorthy Curator.
-    USER PSYCHOLOGICAL MAP:
+    
+    USER PSYCHOLOGICAL MAP (Their overall taste/flavor):
     {psych_map}
+    
     ALREADY WATCHED (DO NOT RECOMMEND THESE):
     {watched_str}
-    LATEST USER INPUT:
+    
+    LATEST USER INPUT (Their immediate demand):
     "{user_input}"
     
-    RULE 1: If the user hasn't given enough detail to lock in an anchor movie/show AND a specific vibe, ask ONE short, sharp question to narrow it down. Start your response with the exact tag [QUESTION] followed by your question.
-    RULE 2: If there is enough detail, IMMEDIATELY generate 35 highly-specific, non-mainstream recommendations that match their map.
-    RULE 3: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. Format each item as:
-    <b>Title (Year)</b> - One punchy sentence explaining why it fits their vibe.
+    CRITICAL MANDATE: The LATEST USER INPUT is absolute law. 
+    - If the user asks for a specific genre, era, or vibe (like "horror" or "underrated classic"), you MUST provide exactly that genre. 
+    - Use their PSYCHOLOGICAL MAP only to tailor *the style* of that genre. (For example: if their map shows they like nostalgic/emotional anime, and they ask for "horror", give them atmospheric, psychological, or melancholic horror. Do NOT give them romance or slice-of-life just because it is in their map).
+    - If the user simply says something vague like "more" or "give me recommendations", rely entirely on the PSYCHOLOGICAL MAP.
+
+    RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. Format each item as:
+    <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request, tailored by their psychological vibe.
     Separate each of the 35 items strictly with the symbol |||
+    
+    RULE 3: If you absolutely must ask ONE short question to narrow down their request, start your response with [QUESTION].
     """
     
     raw_reply = ask_gemini(curator_prompt)
@@ -187,6 +195,7 @@ def format_batch_html(batch_movies, part_number, total_parts):
     else:
         html += "<div style='font-size:0.85rem; color:#00ffcc; margin-top:8px;'>You've cleared the vault! Tell me what vibe you want to hunt for next.</div>"
     return html
+# === END OF BLOCK 4 ===
 
 # ==========================================
 # === BLOCK 5: ROLLING VAULT & ROUTER    ===
