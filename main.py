@@ -192,5 +192,72 @@ def format_batch_html(batch_movies, part_number, total_parts=7):
         html += "<div style='font-size:0.85rem; color:#00ffcc; margin-top:8px;'>You finished all 7 parts! Tell me what vibe you want next to generate a fresh vault.</div>"
     return html
 # === END OF BLOCK 4 ===
+# ==========================================
+# === BLOCK 5: MAIN CHAT ROUTER          ===
+# ==========================================
+@app.route('/api/chat', methods=['POST'])
+def chat():
+    data = request.json or {}
+    license_key = data.get("license_key", "").strip()
+    user_input = data.get("user_input", "").strip()
+    checked_movies = data.get("checked_movies", [])
+
+    if not license_key:
+        return jsonify({"status": "error", "message": "License key required."}), 401
+
+    # 1. Load User Database from Firebase (Block 1)
+    user_db = get_user_db(license_key)
+    psych_map = user_db.get("psychological_map", "")
+    vault = user_db.get("movie_vault", [])
+    current_part = user_db.get("current_part", 0)
+    watched_list = user_db.get("watched_list", [])
+
+    # 2. Save any newly ticked checkboxes to their permanent watched list
+    for item in checked_movies:
+        if item and item not in watched_list:
+            watched_list.append(item)
+
+    # 3. Check if user wants the next part of their existing 7-part vault
+    trigger_words = ["next", "more", "next part", "next batch", "next 5"]
+    if user_input.lower() in trigger_words and vault and current_part < len(vault):
+        next_batch = vault[current_part]
+        new_part_num = current_part + 1
+        
+        user_db["current_part"] = new_part_num
+        user_db["watched_list"] = watched_list
+        save_user_db(license_key, user_db)
+        
+        html_out = format_batch_html(next_batch, new_part_num, len(vault))
+        return jsonify({"status": "success", "data": html_out})
+
+    # 4. Otherwise, update Psychological Map with new input (Block 3)
+    updated_map = update_psychological_map(psych_map, user_input, watched_list)
+    user_db["psychological_map"] = updated_map
+    user_db["watched_list"] = watched_list
+
+    # 5. Decide whether to ask a follow-up question or generate 35 movies (Block 4)
+    result = decide_or_generate(updated_map, user_input, watched_list)
+
+    if result["type"] == "question":
+        save_user_db(license_key, user_db)
+        return jsonify({"status": "success", "data": result["content"]})
+
+    # 6. If 35 movies were generated, store all 7 parts in Firebase & show Part 1
+    parts = result["parts"]
+    if not parts:
+        return jsonify({"status": "success", "data": "Tell me a bit more about the vibe or movie you want."})
+
+    user_db["movie_vault"] = parts
+    user_db["current_part"] = 1
+    save_user_db(license_key, user_db)
+
+    html_out = format_batch_html(parts[0], 1, len(parts))
+    return jsonify({"status": "success", "data": html_out})
+
+if __name__ == '__main__':
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host='0.0.0.0', port=port)
+# === END OF BLOCK 5 ===
+
 
 
