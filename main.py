@@ -275,42 +275,56 @@ def chat():
 @app.route('/api/daily-gatekeeper', methods=['GET', 'POST'])
 def daily_gatekeeper():
     """
-    Triggered once every 24 hours (e.g., via cron-job.org).
-    Scans all users and prepares their Gatekeeper logic for daily push notifications.
+    Triggered once every 24 hours via cron-job.org.
+    Auto-refills empty vaults and prepares push notifications.
     """
     url = f"{FIRESTORE_URL}?key={FIREBASE_API_KEY}"
     
     try:
         res = requests.get(url, timeout=10)
         if res.status_code != 200:
-            return jsonify({"status": "error", "message": "Failed to fetch users from Firebase"}), 500
+            return jsonify({"status": "error", "message": "Failed to fetch users"}), 500
             
         docs = res.json().get("documents", [])
         users_processed = 0
+        refills_triggered = 0
         
         for doc in docs:
             user_id = doc["name"].split("/")[-1]
             raw_json = doc.get("fields", {}).get("user_data", {}).get("stringValue", "{}")
             user_db = json.loads(raw_json)
             
+            psych_map = user_db.get("psychological_map", "")
             vault = user_db.get("movie_vault", [])
-            watched_count = len(user_db.get("watched_list", []))
             current_part = user_db.get("current_part", 1)
+            watched_list = user_db.get("watched_list", [])
             
-            # --- THE GATEKEEPER LOGIC ---
-            # If they have a vault, this is where we trigger the Web Push Notification payload
-            # using Firebase Cloud Messaging (FCM) device tokens.
-            # Message: "Your psychological picks are waiting! Tap to unlock your daily drop."
+            # THE AUTO-REFILL ENGINE
+            # If the user has a map but their vault is empty (or they finished it)
+            if psych_map and (not vault or current_part >= len(vault)):
+                # Silently ask the AI for a new batch based purely on their map
+                hidden_prompt = "My vault is empty. Generate a fresh batch of movies based strictly on my psychological map."
+                result = decide_or_generate(psych_map, hidden_prompt, watched_list)
+                
+                if result["type"] == "vault":
+                    user_db["movie_vault"] = result["parts"]
+                    user_db["current_part"] = 0 # Reset to the beginning
+                    save_user_db(user_id, user_db)
+                    refills_triggered += 1
+
+            # --- FIREBASE CLOUD MESSAGING (FCM) PLACEHOLDER ---
+            # Code to send notification: "Your Daily Drop is ready!" goes here.
             
             users_processed += 1
             
         return jsonify({
             "status": "success", 
-            "message": f"Gatekeeper ran successfully! Processed {users_processed} users for Daily Drops."
+            "message": f"Gatekeeper ran! Processed {users_processed} users. Auto-refilled {refills_triggered} empty vaults."
         })
         
     except Exception as e:
         return jsonify({"status": "error", "message": f"Gatekeeper Error: {str(e)}"}), 500
+# === END OF BLOCK 6 ===
 
 # ==========================================
 # === SERVER LAUNCHER (MUST BE AT THE VERY BOTTOM) ===
