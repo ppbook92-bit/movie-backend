@@ -92,4 +92,41 @@ def ask_gemini(prompt):
 
     return f"Error: All keys/models exhausted. Last error: {last_error}"
 # === END OF BLOCK 2 ===
+# ==========================================
+# === BLOCK 3: PSYCHOLOGICAL MAP BUILDER ===
+# ==========================================
+def update_psychological_map(current_map, new_user_input, watched_list):
+    """Updates and solidifies the user's permanent psychological taste profile."""
+    watched_str = ", ".join(watched_list) if watched_list else "None recorded yet"
+    
+    map_prompt = f"""
+    You are the WatchWorthy Psychological Profiler. Your job is to maintain a deep, evolving psychological taste map of this user based on their inputs and watch history.
+
+    EXISTING PSYCHOLOGICAL MAP:
+    {current_map if current_map else "New user - no profile built yet."}
+
+    ALREADY WATCHED / LIKED TITLES:
+    {watched_str}
+
+    LATEST USER MESSAGE:
+    "{new_user_input}"
+
+    INSTRUCTIONS:
+    Merge the latest user message into the existing map. Do NOT erase past preferences unless the user explicitly says their taste changed. Output ONLY the updated psychological map using these exact 5 bullet points (keep it dense, sharp, and under 120 words):
+    - Core Aesthetic & Era:
+    - Emotional & Psychological Vibe:
+    - Pacing, Themes & Tropes:
+    - Specific Anchor Titles:
+    - Hard Avoids / Dislikes:
+    """
+    
+    updated_map = ask_gemini(map_prompt)
+    
+    # Safety check: if the API returns an error string, keep the old map safe
+    if updated_map.startswith("Error:") or updated_map.startswith("API Error:"):
+        return current_map
+        
+    return updated_map
+# === END OF BLOCK 3 ===
+
 
