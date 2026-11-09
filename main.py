@@ -128,5 +128,69 @@ def update_psychological_map(current_map, new_user_input, watched_list):
         
     return updated_map
 # === END OF BLOCK 3 ===
+# ==========================================
+# === BLOCK 4: 35-MOVIE SLICER & VAULT   ===
+# ==========================================
+def decide_or_generate(psych_map, user_input, watched_list):
+    """Decides whether to ask a clarifying question or generate & slice 35 movies into 7 parts of 5."""
+    watched_str = ", ".join(watched_list) if watched_list else "None"
+    
+    curator_prompt = f"""
+    You are the WatchWorthy Curator.
+    
+    USER PSYCHOLOGICAL MAP:
+    {psych_map}
+    
+    ALREADY WATCHED (DO NOT RECOMMEND THESE):
+    {watched_str}
+    
+    LATEST USER INPUT:
+    "{user_input}"
+    
+    RULE 1: If the user hasn't given enough detail to lock in both an anchor movie/show AND a specific vibe/aesthetic, ask ONE short, sharp question to narrow it down. Start your response with the exact tag [QUESTION] followed by your question.
+    RULE 2: If the Psychological Map and user input already contain enough detail (both a title reference and the vibe they like), IMMEDIATELY generate 35 highly-specific, non-mainstream recommendations that match their map.
+    RULE 3: When generating the 35 titles, start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro or outro text. Format each item as:
+    <b>Title (Year)</b> - One punchy sentence explaining why it fits their psychological vibe.
+    Separate each of the 35 items strictly with the symbol |||
+    """
+    
+    raw_reply = ask_gemini(curator_prompt)
+    
+    # If Gemini returns an error or asks a clarifying question
+    if "[QUESTION]" in raw_reply or raw_reply.startswith("Error:") or raw_reply.startswith("API Error:"):
+        clean_q = raw_reply.replace("[QUESTION]", "").strip()
+        return {"type": "question", "content": clean_q}
+        
+    # Otherwise, parse the 35 movies and slice into 7 parts of 5
+    clean_batch = raw_reply.replace("[BATCH_35]", "").strip()
+    movie_items = [m.strip() for m in clean_batch.split("|||") if m.strip()]
+    
+    # Fallback split by newline if the model ever forgets |||
+    if len(movie_items) < 5:
+        movie_items = [line.strip() for line in clean_batch.split("\n") if line.strip()]
+        
+    # Slice into 7 parts of 5 movies each
+    parts_of_5 = [movie_items[i:i + 5] for i in range(0, len(movie_items), 5)][:7]
+    
+    return {"type": "vault", "parts": parts_of_5}
+
+def format_batch_html(batch_movies, part_number, total_parts=7):
+    """Formats a single part (5 movies) with interactive HTML checkboxes."""
+    html = f"<div style='margin-bottom:8px; color:#00ffcc; font-weight:bold;'>Part {part_number} of {total_parts} (5 Curated Picks)</div>"
+    for idx, movie_text in enumerate(batch_movies):
+        # Clean leading numbers like '1. ' so the list looks clean next to checkboxes
+        cleaned_text = movie_text.lstrip("0123456789.- ")
+        html += f"""
+        <label style='display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; padding:8px; background:#0d1117; border-radius:8px; border:1px solid #30363d; cursor:pointer;'>
+            <input type='checkbox' class='watch-check' value="{cleaned_text[:60].replace('"', '')}" style='margin-top:4px; transform:scale(1.2); accent-color:#00ffcc;'>
+            <span style='flex:1;'>{cleaned_text}</span>
+        </label>
+        """
+    if part_number < total_parts:
+        html += f"<div style='font-size:0.85rem; color:#8b949e; margin-top:8px;'>Tick any you've watched, or reply <b>next</b> to unlock Part {part_number + 1} of {total_parts} instantly from your vault.</div>"
+    else:
+        html += "<div style='font-size:0.85rem; color:#00ffcc; margin-top:8px;'>You finished all 7 parts! Tell me what vibe you want next to generate a fresh vault.</div>"
+    return html
+# === END OF BLOCK 4 ===
 
 
