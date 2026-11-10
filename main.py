@@ -123,7 +123,6 @@ def update_psychological_map(current_map, new_user_input, watched_list):
     
     updated_map = ask_gemini(map_prompt)
     
-    # Safety check: if the API returns an error string, keep the old map safe
     if updated_map.startswith("Error:") or updated_map.startswith("API Error:"):
         return current_map
         
@@ -153,12 +152,13 @@ def decide_or_generate(psych_map, user_input, watched_list):
     2. ZERO PADDING: You are strictly forbidden from padding the list with other genres from their map just to hit the 35 count. If you run out of obvious choices, dig into highly obscure, international, or indie titles of the REQUESTED GENRE.
     3. The Psychological Map is ONLY for styling the requested genre. Do not include romance or slice-of-life unless they explicitly asked for it today.
 
-    RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. 
+    RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text.
     
-    RULE 3: You MUST tag every single item as either [Movie] or [Anime]. Format each item exactly like this:
-    [Movie] <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
+    RULE 3: YOU ABSOLUTELY MUST START EVERY SINGLE RECOMMENDATION WITH EITHER [Movie] OR [Anime]. DO NOT SKIP THIS TAG UNDER ANY CIRCUMSTANCES.
+    Format every single item exactly like this:
+    [Movie] <b>Title (Year)</b> - One punchy sentence explaining why it fits.
     or
-    [Anime] <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
+    [Anime] <b>Title (Year)</b> - One punchy sentence explaining why it fits.
     
     Separate each of the 35 items strictly with the symbol |||
     
@@ -243,7 +243,6 @@ def chat():
         if item and item not in watched_list:
             watched_list.append(item)
 
-    # STRICT BUTTON CHECK
     if user_input == "[NEXT_VAULT_PART]":
         if vault and current_part < len(vault):
             next_batch = vault[current_part]
@@ -330,7 +329,6 @@ def daily_gatekeeper():
             watched_list = user_db.get("watched_list", [])
             push_sub = user_db.get("push_subscription")
             
-            # 1. THE AUTO-REFILL ENGINE
             if psych_map and (not vault or current_part >= len(vault)):
                 hidden_prompt = "My vault is empty. Generate a fresh batch of movies based strictly on my psychological map."
                 result = decide_or_generate(psych_map, hidden_prompt, watched_list)
@@ -340,7 +338,6 @@ def daily_gatekeeper():
                     save_user_db(user_id, user_db)
                     refills += 1
 
-            # 2. FIRE THE PHONE NOTIFICATION
             if push_sub and vapid_private:
                 try:
                     webpush(
@@ -362,8 +359,6 @@ def daily_gatekeeper():
         
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
-# === END OF BLOCK 6 ===
-
 
 # ==========================================
 # === SERVER LAUNCHER (MUST BE AT THE VERY BOTTOM) ===
