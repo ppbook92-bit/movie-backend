@@ -153,11 +153,16 @@ def decide_or_generate(psych_map, user_input, watched_list):
     2. ZERO PADDING: You are strictly forbidden from padding the list with other genres from their map just to hit the 35 count. If you run out of obvious choices, dig into highly obscure, international, or indie titles of the REQUESTED GENRE.
     3. The Psychological Map is ONLY for styling the requested genre. Do not include romance or slice-of-life unless they explicitly asked for it today.
 
-    RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. Format each item as:
-    <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
+    RULE 2: Start your response with the exact tag [BATCH_35] on the first line. Do NOT write any intro/outro text. 
+    
+    RULE 3: You MUST tag every single item as either [Movie] or [Anime]. Format each item exactly like this:
+    [Movie] <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
+    or
+    [Anime] <b>Title (Year)</b> - One punchy sentence explaining why it fits their IMMEDIATE request.
+    
     Separate each of the 35 items strictly with the symbol |||
     
-    RULE 3: If you absolutely must ask ONE short question to narrow down their request, start your response with [QUESTION].
+    RULE 4: If you absolutely must ask ONE short question to narrow down their request, start your response with [QUESTION].
     """
     
     raw_reply = ask_gemini(curator_prompt)
@@ -179,11 +184,12 @@ def format_batch_html(batch_movies, part_number, total_parts):
     """Formats a single part with interactive checkboxes and a Next Button."""
     html = f"<div style='margin-bottom:8px; color:#00ffcc; font-weight:bold;'>Your Daily Drop (5 Picks)</div>"
     for idx, movie_text in enumerate(batch_movies):
-        cleaned_text = movie_text.lstrip("0123456789.- ")
+        cleaned_text = movie_text.lstrip("0123456789.- ").strip()
         html += f"""
-        <label style='display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; padding:8px; background:#0d1117; border-radius:8px; border:1px solid #30363d; cursor:pointer;'>
-            <input type='checkbox' class='watch-check' value="{cleaned_text[:60].replace('"', '')}" style='margin-top:4px; transform:scale(1.2); accent-color:#00ffcc;'>
-            <span style='flex:1;'>{cleaned_text}</span>
+        <label class='movie-card-label' style='display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; padding:8px; background:#0d1117; border-radius:8px; border:1px solid #30363d; cursor:pointer; min-height:100px;'>
+            <input type='checkbox' class='watch-check' value="{cleaned_text[:60].replace('"', '')}" style='margin-top:4px; transform:scale(1.2); accent-color:#00ffcc; flex-shrink:0;'>
+            <div class='poster-container' style='width:70px; flex-shrink:0;'></div>
+            <div class='movie-text-content' style='flex:1;'>{cleaned_text}</div>
         </label>
         """
     if part_number < total_parts:
