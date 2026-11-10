@@ -7,9 +7,6 @@ from flask_cors import CORS
 app = Flask(__name__)
 CORS(app)
 
-# Pulls the API key directly from your Render Environment Variables
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({"status": "online", "message": "WatchWorthy AI Backend is live!"})
@@ -19,8 +16,11 @@ def subscribe():
     return jsonify({"status": "success", "message": "Subscribed successfully"})
 
 def call_gemini(user_prompt):
-    if not GEMINI_API_KEY:
-        return [{"title": "API Key Missing", "year": "Error", "desc": "GEMINI_API_KEY not found in Render variables.", "is_movie": True}]
+    # Fetch the key right when the request happens, and strip any accidental hidden spaces
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    
+    if not api_key:
+        return [{"title": "API Key Missing", "year": "Error", "desc": "GEMINI_API_KEY not found. Check Render Dashboard > Environment Variables.", "is_movie": True}]
     
     # The ultimate free tier cascade list - automatically shifts if one limits out
     free_models = [
@@ -50,7 +50,7 @@ def call_gemini(user_prompt):
     
     # Loop through the models. If one fails/limits out, instantly try the next.
     for model in free_models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         req = urllib.request.Request(url, data=data, headers=headers)
         
         try:
