@@ -325,6 +325,94 @@ def daily_gatekeeper():
     except Exception as e:
         return jsonify({"status": "error", "message": f"Gatekeeper Error: {str(e)}"}), 500
 # === END OF BLOCK 6 ===
+# ==========================================
+# === BLOCK 7: NOTIFICATIONS & GATEKEEPER ==
+# ==========================================
+@app.route('/api/subscribe', methods=['POST', 'OPTIONS'])
+def subscribe():
+    """Saves the user's mobile push token to their Firebase profile."""
+    if request.method == "OPTIONS":
+        return jsonify({"status": "success"}), 200
+        
+    data = request.json or {}
+    license_key = data.get("license_key")
+    sub = data.get("subscription")
+    
+    if not license_key or not sub:
+        return jsonify({"status": "error", "message": "Missing token"}), 400
+        
+    user_db = get_user_db(license_key)
+    user_db["push_subscription"] = sub
+    save_user_db(license_key, user_db)
+    
+    return jsonify({"status": "success", "message": "Phone linked!"})
+
+@app.route('/api/daily-gatekeeper', methods=['GET', 'POST'])
+def daily_gatekeeper():
+    """Triggered by cron-job.org. Refills vaults and fires phone notifications."""
+    try:
+        from pywebpush import webpush, WebPushException
+    except ImportError:
+        return jsonify({"status": "error", "message": "pywebpush library missing"}), 500
+
+    url = f"{FIRESTORE_URL}?key={FIREBASE_API_KEY}"
+    vapid_private = os.environ.get("VAPID_PRIVATE_KEY")
+    
+    try:
+        res = requests.get(url, timeout=10)
+        if res.status_code != 200:
+            return jsonify({"status": "error", "message": "Failed to fetch users"}), 500
+            
+        docs = res.json().get("documents", [])
+        users_processed = 0
+        refills = 0
+        pushes = 0
+        
+        for doc in docs:
+            user_id = doc["name"].split("/")[-1]
+            raw_json = doc.get("fields", {}).get("user_data", {}).get("stringValue", "{}")
+            import json
+            user_db = json.loads(raw_json)
+            
+            psych_map = user_db.get("psychological_map", "")
+            vault = user_db.get("movie_vault", [])
+            current_part = user_db.get("current_part", 1)
+            watched_list = user_db.get("watched_list", [])
+            push_sub = user_db.get("push_subscription")
+            
+            # 1. THE AUTO-REFILL ENGINE
+            if psych_map and (not vault or current_part >= len(vault)):
+                hidden_prompt = "My vault is empty. Generate a fresh batch of movies based strictly on my psychological map."
+                result = decide_or_generate(psych_map, hidden_prompt, watched_list)
+                if result["type"] == "vault":
+                    user_db["movie_vault"] = result["parts"]
+                    user_db["current_part"] = 0
+                    save_user_db(user_id, user_db)
+                    refills += 1
+
+            # 2. FIRE THE PHONE NOTIFICATION
+            if push_sub and vapid_private:
+                try:
+                    webpush(
+                        subscription_info=push_sub,
+                        data=json.dumps({"title": "WatchWorthy", "body": "Your next Daily Drop is ready! Tap to open."}),
+                        vapid_private_key=vapid_private,
+                        vapid_claims={"sub": "mailto:admin@watchworthy.com"}
+                    )
+                    pushes += 1
+                except WebPushException as ex:
+                    print(f"Push failed for {user_id}: {ex}")
+            
+            users_processed += 1
+            
+        return jsonify({
+            "status": "success", 
+            "message": f"Processed {users_processed} users. Refilled {refills} vaults. Sent {pushes} alerts."
+        })
+        
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+# === END OF BLOCK 7 ===
 
 # ==========================================
 # === SERVER LAUNCHER (MUST BE AT THE VERY BOTTOM) ===
