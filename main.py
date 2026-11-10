@@ -7,96 +7,106 @@ from flask_cors import CORS
 app = Flask(__name__)
 CORS(app)
 
+SUBSCRIPTIONS = {}
+
 @app.route("/", methods=["GET"])
 def home():
-    return jsonify({"status": "online", "message": "WatchWorthy AI Backend is live!"})
+    return jsonify({"status": "online", "message": "WatchWorthy 35-Batch Vault Engine is live!"})
 
 @app.route("/api/subscribe", methods=["POST"])
 def subscribe():
-    return jsonify({"status": "success", "message": "Subscribed successfully"})
+    data = request.get_json() or {}
+    key = data.get("license_key", "anon")
+    sub = data.get("subscription")
+    if sub:
+        SUBSCRIPTIONS[key] = sub
+    return jsonify({"status": "success", "message": "Subscribed to 3x Daily Drops"})
 
-def call_gemini(user_prompt):
-    # Fetch the key right when the request happens, and strip any accidental hidden spaces
+def call_gemini_batch(user_prompt, checked_movies, vibe_history, exclude_titles):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     
     if not api_key:
-        return [{"title": "API Key Missing", "year": "Error", "desc": "GEMINI_API_KEY not found. Check Render Dashboard > Environment Variables.", "is_movie": True}]
+        return [{"title": "API Key Missing", "year": "Error", "desc": "GEMINI_API_KEY not found in Render Environment Variables.", "is_movie": True}]
     
-    # The ultimate free tier cascade list - automatically shifts if one limits out
     free_models = [
         "gemini-3.8-flash",
         "gemini-3.6-flash",
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite"
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash"
     ]
     
-    system_prompt = """You are a master movie and anime recommendation engine. 
-    The user will ask for a vibe, genre, or similar movies.
-    Return EXACTLY 5 unique recommendations in strict JSON format. 
-    Never return a title you have already recommended.
-    Format exactly like this:
-    [
-      {"title": "Movie Name", "year": "2014", "desc": "Short plot.", "is_movie": true},
-      {"title": "Anime Name", "year": "2006", "desc": "Short plot.", "is_movie": false}
-    ]
-    Respond ONLY with the raw JSON array. No markdown, no backticks, no conversational text."""
+    watched_str = ", ".join(checked_movies[-50:]) if checked_movies else "None yet"
+    vibes_str = ", ".join(vibe_history[-15:]) if vibe_history else "General high-rated cinema and anime"
+    exclude_str = ", ".join(exclude_titles[-100:]) if exclude_titles else "None"
+    
+    system_prompt = f"""You are the WatchWorthy Master Vault Engine.
+    USER PSYCHOLOGICAL MAP:
+    - Watched & Liked Titles: [{watched_str}]
+    - Cumulative Vibe History (Blend these tastes together): [{vibes_str}]
+    - STRICT EXCLUSION LIST (Never recommend these): [{exclude_str}]
+    
+    CURRENT TASK:
+    {user_prompt}
+    
+    CRITICAL RULES:
+    1. Return EXACTLY 35 unique recommendations in a raw JSON array.
+    2. Keep "desc" under 18 words so all 35 items fit cleanly without cutting off.
+    3. Set "is_movie": true for live-action movies/shows, and "is_movie": false strictly for Anime.
+    4. Format each item strictly as: {{"title": "Exact Title", "year": "2014", "desc": "Brief punchy plot.", "is_movie": true}}
+    5. Output ONLY valid JSON array `[...]`. No markdown backticks, no intro text."""
 
     payload = {
-        "contents": [{"parts": [{"text": f"{system_prompt}\n\nUser request: {user_prompt}"}]}]
+        "contents": [{"parts": [{"text": system_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.85
+        }
     }
     
     data = json.dumps(payload).encode('utf-8')
     headers = {'Content-Type': 'application/json'}
     
-    # Loop through the models. If one fails/limits out, instantly try the next.
     for model in free_models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         req = urllib.request.Request(url, data=data, headers=headers)
         
         try:
-            with urllib.request.urlopen(req) as response:
+            with urllib.request.urlopen(req, timeout=25) as response:
                 result = json.loads(response.read().decode('utf-8'))
                 text_response = result['candidates'][0]['content']['parts'][0]['text']
-                # Clean up potential markdown formatting from Gemini
                 clean_json = text_response.replace('```json', '').replace('```', '').strip()
-                return json.loads(clean_json)
+                
+                start_idx = clean_json.find('[')
+                end_idx = clean_json.rfind(']')
+                if start_idx != -1 and end_idx != -1:
+                    clean_json = clean_json[start_idx:end_idx+1]
+                
+                parsed = json.loads(clean_json)
+                if isinstance(parsed, list) and len(parsed) > 0:
+                    return parsed
         except Exception as e:
             print(f"Model {model} failed: {e}. Switching to next backup...")
             continue
             
-    # If every single free model is exhausted
-    return [{"title": "AI Quota Exceeded", "year": "0000", "desc": "All AI servers are currently resting. Try again in a minute.", "is_movie": True}]
+    return [{"title": "AI Quota Exceeded", "year": "0000", "desc": "All AI servers are resting. Wait 60 seconds and try again.", "is_movie": True}]
 
-@app.route("/api/chat", methods=["POST"])
-def chat():
-    data = request.get_json()
-    user_input = data.get("user_input", "").strip()
-    checked_movies = data.get("checked_movies", [])
-
-    # Dynamic prompts for the AI
-    if "[NEXT_VAULT_PART]" in user_input.upper():
-        prompt = "Give me 5 completely random, highly-rated underground movies or anime. Do not repeat any obvious ones."
-    else:
-        prompt = f"Give me 5 recommendations based on this exact request: {user_input}"
-
-    recommendations = call_gemini(prompt)
-
+def render_cards_html(recommendations, checked_movies, header_title="Your Vault Drop"):
     cards_html = ""
     for rec in recommendations:
-        title = rec.get("title", "Unknown")
-        year = rec.get("year", "N/A")
-        desc = rec.get("desc", "No description provided.")
+        title = str(rec.get("title", "Unknown")).replace('"', '&quot;')
+        year = str(rec.get("year", "N/A"))
+        desc = str(rec.get("desc", "No description provided."))
         is_movie = rec.get("is_movie", True)
         
-        # Passes the strict data attribute for the frontend poster engine
-        is_movie_str = "true" if is_movie else "false" 
+        is_movie_str = "true" if is_movie else "false"
         is_checked = title in checked_movies
 
-        # Generates the reversed UI card (Poster/Checkbox on right, text on left)
         cards_html += f"""
         <div class="movie-card-label" data-ismovie="{is_movie_str}">
             <div class="poster-column">
-                <input type="checkbox" class="watch-check" value="{title}" {"checked" if is_checked else ""}>
+                <input type="checkbox" class="watch-check" value="{title}" onchange="syncCheck(this)" {"checked" if is_checked else ""}>
                 <div class="poster-container"></div>
             </div>
             <div class="movie-text-content">
@@ -105,15 +115,36 @@ def chat():
         </div>
         """
 
-    response_html = f"""
-    <div style="margin-bottom: 8px; font-weight: bold; color: #00ffcc;">Your Recommendations</div>
+    return f"""
+    <div style="margin-bottom: 8px; font-weight: bold; color: #00ffcc;">{header_title}</div>
     {cards_html}
     <div style="margin-top: 10px; text-align: center;">
         <button class="action-btn" style="display:inline-block; background:#238636; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="requestNextVault()">Get Next Vault Drop</button>
     </div>
     """
 
-    return jsonify({"status": "success", "data": response_html})
+@app.route("/api/chat", methods=["POST"])
+def chat():
+    data = request.get_json() or {}
+    user_input = data.get("user_input", "").strip()
+    checked_movies = data.get("checked_movies", [])
+    vibe_history = data.get("vibe_history", [])
+    exclude_titles = data.get("exclude_titles", [])
+
+    if "[REFILL_VAULT]" in user_input.upper():
+        prompt = "Generate 35 fresh movies/anime that blend the user's Cumulative Vibe History and Psychological Map of watched titles."
+    else:
+        prompt = f"PRIORITY OVERRIDE: The user explicitly asked for '{user_input}'. Generate 35 recommendations heavily focused on '{user_input}', while subtly respecting their Psychological Map."
+
+    batch_35 = call_gemini_batch(prompt, checked_movies, vibe_history, exclude_titles)
+    first_5 = batch_35[:5]
+    html_out = render_cards_html(first_5, checked_movies)
+
+    return jsonify({
+        "status": "success",
+        "batch": batch_35,
+        "data": html_out
+    })
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
