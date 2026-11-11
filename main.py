@@ -56,87 +56,11 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
         return None, "GEMINI_API_KEY is missing in Render Environment Variables."
     
     # Active high-quota free models with automatic fallback
-    free_models = [
-# Automatically fetch live working models from Google's API on the fly
-    api_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
-    req_models = urllib.request.Request(api_url, headers={'Content-Type': 'application/json'})
-    
-    active_models = []
-    try:
-        with urllib.request.urlopen(req_models, timeout=10) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-            for m in data.get("models", []):
-                name = m.get("name", "").replace("models/", "")
-                # Automatically grab any active flash generation model
-                if "flash" in name and "generateContent" in m.get("supportedGenerationMethods", []):
-                    active_models.append(name)
-    except Exception as e:
-        print(f"Model discovery fallback: {e}")
-
-    # Fallback default if dynamic fetch fails
-    if not active_modeles:
-
-    watched_str = ", ".join(checked_movies[-60:]) if checked_movies else "None"
-    vibes_str = ", ".join(vibe_history[-20:]) if vibe_history else "General"
-    exclude_str = ", ".join(exclude_titles[-120:]) if exclude_titles else "None"
-    existing_map = current_psych_map if current_psych_map else "Initial profile."
-
-    system_prompt = f"""You are the WatchWorthy Vault Engine.
-EXISTING PSYCHOLOGICAL MAP: "{existing_map}"
-- Checked Titles: [{watched_str}]
-- Vibe History: [{vibes_str}]
-- EXCLUDE LIST: [{exclude_str}]
-
-TASK: {user_prompt}
-
-INSTRUCTIONS:
-1. Rewrite and evolve "psychological_map" (2 sentences).
-2. Generate EXACTLY 35 unique recommendations in "batch".
-3. "desc" must be under 16 words.
-4. "is_movie": true for live-action, false for Anime.
-5. Return ONLY a raw JSON object:
-{{
-  "psychological_map": "...",
-  "batch": [{{"title": "Title", "year": "2020", "desc": "Plot.", "is_movie": true}}]
-}}"""
-
-    payload = {
-        "contents": [{"parts": [{"text": system_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.8,
-            "responseMimeType": "application/json"
-        }
-    }
-    
-    data = json.dumps(payload).encode('utf-8')
-    headers = {'Content-Type': 'application/json'}
-    last_error = ""
-    
-    # Ping-test each discovered model dynamically until one succeeds
-    for model in active_models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        req = urllib.request.Request(url, data=data, headers=headers)
-        
-        try:
-            with urllib.request.urlopen(req, timeout=35) as response:
-                result = json.loads(response.read().decode('utf-8'))
-                text_response = result['candidates'][0]['content']['parts'][0]['text']
-                parsed = extract_json_payload(text_response)
-                
-                if isinstance(parsed, dict) and "batch" in parsed and len(parsed["batch"]) >= 5:
-                    return parsed, None
-                elif isinstance(parsed, list) and len(parsed) >= 5:
-                    return {"psychological_map": existing_map, "batch": parsed}, None
-        except urllib.error.HTTPError as he:
-            last_error = f"HTTP {he.code} on {model}"
-            continue
-        except Exception as e:
-            last_error = str(e)
-            continue
-            
-    return None, last_error or "All AI models busy."
-
+        free_models = [
+        "gemini-3.5-flash",
+        "gemini-3.0-flash"
     ]
+
     
     watched_str = ", ".join(checked_movies[-60:]) if checked_movies else "None yet"
     vibes_str = ", ".join(vibe_history[-20:]) if vibe_history else "High-rated cinema and anime"
