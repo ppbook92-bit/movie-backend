@@ -56,7 +56,7 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
         return None, "GEMINI_API_KEY is missing in Render Environment Variables."
     
     # Active high-quota free models with automatic fallback
-        free_models = [
+    free_models = [
         "gemini-3.5-flash",
         "gemini-3.0-flash"
     ]
