@@ -64,9 +64,9 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
                 name = m.get("name", "").replace("models/", "")
                 if "flash" in name and "generateContent" in m.get("supportedGenerationMethods", []):
                     free_models.append(name)
-    except Exception:
+   except Exception:
         pass
-    if not free_models:
+   if not free_models:
         free_models = ["gemini-3.5-flash", "gemini-3.0-flash"]
 
 
