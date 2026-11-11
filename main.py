@@ -57,7 +57,7 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
     
     # Active high-quota free models with automatic fallback
     free_models = [
-            # Automatically fetch live working models from Google's API on the fly
+# Automatically fetch live working models from Google's API on the fly
     api_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
     req_models = urllib.request.Request(api_url, headers={'Content-Type': 'application/json'})
     
@@ -74,8 +74,7 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
         print(f"Model discovery fallback: {e}")
 
     # Fallback default if dynamic fetch fails
-    if not active_models:
-        active_models = ["gemini-1.5-flash", "gemini-2.5-flash"]
+    if not active_modeles:
 
     watched_str = ", ".join(checked_movies[-60:]) if checked_movies else "None"
     vibes_str = ", ".join(vibe_history[-20:]) if vibe_history else "General"
