@@ -56,10 +56,19 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
         return None, "GEMINI_API_KEY is missing in Render Environment Variables."
     
     # Active high-quota free models with automatic fallback
-    free_models = [
-        "gemini-3.5-flash",
-        "gemini-3.0-flash"
-    ]
+    free_models = []
+    try:
+        m_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+        with urllib.request.urlopen(urllib.request.Request(m_url), timeout=4) as r:
+            for m in json.loads(r.read().decode('utf-8')).get("models", []):
+                name = m.get("name", "").replace("models/", "")
+                if "flash" in name and "generateContent" in m.get("supportedGenerationMethods", []):
+                    free_models.append(name)
+    except Exception:
+        pass
+    if not free_models:
+        free_models = ["gemini-3.5-flash", "gemini-3.0-flash"]
+
 
     
     watched_str = ", ".join(checked_movies[-60:]) if checked_movies else "None yet"
