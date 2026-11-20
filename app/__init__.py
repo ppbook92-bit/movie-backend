@@ -1,0 +1,17 @@
+from flask import Flask
+from flask_cors import CORS
+from app.branches.routes_health import health_bp
+from app.branches.routes_push import push_bp
+from app.branches.routes_chat import chat_bp
+
+
+def create_app():
+    app = Flask(__name__)
+    CORS(app)
+
+    # Register branch routes
+    app.register_blueprint(health_bp)
+    app.register_blueprint(push_bp)
+    app.register_blueprint(chat_bp)
+
+    return app
