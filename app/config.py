@@ -25,6 +25,25 @@ FREE_MODELS = [
 
 PORT = int(os.environ.get("PORT", 10000))
 
+# VAPID Keys for Web Push Notifications
+VAPID_PUBLIC_KEY = os.environ.get(
+    "VAPID_PUBLIC_KEY",
+    "BGOaPRgOaYe3JmZJs8rnLgEWRwfzvOIudCcBC4QtvX2z4pMiuqx9ititfYp5GHKj2TBawBVPIbX928qzTiX-B4g"
+)
+VAPID_PRIVATE_KEY = os.environ.get(
+    "VAPID_PRIVATE_KEY",
+    "x1IZCa395FpX1xbznpj9GNALDv-UbP9qsBF87OvjfMg"
+)
+VAPID_CLAIMS = {
+    "sub": os.environ.get("VAPID_CLAIMS_SUB", "mailto:ppbook92@gmail.com")
+}
+
+# Persistent file path for subscriptions
+SUBSCRIPTIONS_FILE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "subscriptions.json"
+)
+
 
 def load_api_keys():
     keys = []
