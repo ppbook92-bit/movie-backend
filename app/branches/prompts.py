@@ -19,7 +19,7 @@ def build_system_prompt(user_prompt, current_psych_map, checked_movies, vibe_his
     exclude_str = ", ".join(exclude_titles[-120:]) if exclude_titles else "None"
     existing_map = current_psych_map if current_psych_map else "New user profile. Building initial taste map."
 
-    return f"""You are the WatchWorthy Master Vault Engine & Psychological Taste Profiler.
+    return f"""You are the ChilliPick Master Vault Engine & Psychological Taste Profiler.
 
 EXISTING USER PSYCHOLOGICAL MAP:
 "{existing_map}"

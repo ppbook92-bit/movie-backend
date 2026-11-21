@@ -139,7 +139,7 @@ def subscribe():
         try:
             dispatch_push(
                 sub,
-                "WatchWorthy Notifications",
+                "ChilliPick Notifications",
                 "Daily recommendations enabled! You will get drops even when the app is closed."
             )
         except Exception as e:
