@@ -38,7 +38,11 @@ VAPID_CLAIMS = {
     "sub": os.environ.get("VAPID_CLAIMS_SUB", "mailto:ppbook92@gmail.com")
 }
 
-# Persistent file path for subscriptions
+# Firebase Firestore Permanent Cloud Database Config
+FIREBASE_API_KEY = "AIzaSyBP3E9bEJjGy0lmUZa6WaQc3qFATq-rRXM"
+FIRESTORE_SUBSCRIPTIONS_URL = "https://firestore.googleapis.com/v1/projects/otakupulse-db/databases/(default)/documents/subscriptions"
+
+# Local fallback file path for subscriptions
 SUBSCRIPTIONS_FILE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "subscriptions.json"
