@@ -29,13 +29,18 @@ PORT = int(os.environ.get("PORT", 10000))
 VAPID_PUBLIC_KEY = os.environ.get(
     "VAPID_PUBLIC_KEY",
     "BGOaPRgOaYe3JmZJs8rnLgEWRwfzvOIudCcBC4QtvX2z4pMiuqx9ititfYp5GHKj2TBawBVPIbX928qzTiX-B4g"
-)
+).strip().strip("'\"")
+
 VAPID_PRIVATE_KEY = os.environ.get(
     "VAPID_PRIVATE_KEY",
     "x1IZCa395FpX1xbznpj9GNALDv-UbP9qsBF87OvjfMg"
-)
+).strip().strip("'\"")
+
+claim_sub = os.environ.get("VAPID_CLAIMS_SUB", "mailto:ppbook92@gmail.com").strip().strip("'\"")
+if not claim_sub.startswith("mailto:"):
+    claim_sub = f"mailto:{claim_sub}"
 VAPID_CLAIMS = {
-    "sub": os.environ.get("VAPID_CLAIMS_SUB", "mailto:ppbook92@gmail.com")
+    "sub": claim_sub
 }
 
 # Firebase Firestore Permanent Cloud Database Config

@@ -114,7 +114,8 @@ def dispatch_push(sub, title, body):
         subscription_info=sub,
         data=payload,
         vapid_private_key=VAPID_PRIVATE_KEY,
-        vapid_claims=VAPID_CLAIMS
+        vapid_claims=VAPID_CLAIMS,
+        ttl=86400
     )
 
 
@@ -207,6 +208,7 @@ def cron_push():
     subscriptions = get_all_subscriptions()
     sent_count = 0
     expired_keys = []
+    errors = []
 
     title, body = get_hooking_message()
 
@@ -216,12 +218,17 @@ def cron_push():
             sent_count += 1
             print(f"[Push] Successfully sent to: {key}")
         except WebPushException as ex:
-            print(f"[Push] WebPushException for {key}: {ex}")
-            # If the subscription expired or user uninstalled, prune it
-            if ex.response and ex.response.status_code in [404, 410]:
+            err_details = f"WebPushException for {key}: {ex}"
+            if ex.response is not None:
+                err_details += f" (Status {ex.response.status_code}: {ex.response.text})"
+            print(f"[Push] {err_details}")
+            errors.append(err_details)
+            if ex.response is not None and ex.response.status_code in [404, 410]:
                 expired_keys.append(key)
         except Exception as e:
-            print(f"[Push] Unexpected error for {key}: {e}")
+            err_details = f"Unexpected error for {key}: {type(e).__name__}: {str(e)}"
+            print(f"[Push] {err_details}")
+            errors.append(err_details)
 
     # Remove dead subscriptions from both Firestore and local file
     if expired_keys:
@@ -232,14 +239,9 @@ def cron_push():
 
     return jsonify({
         "status": "success",
-        "message": "3x Daily Drop Push Dispatched",
+        "message": "Daily Drop Push Dispatched",
         "total_subscribers": len(subscriptions),
         "notifications_sent": sent_count,
-        "pruned_expired": len(expired_keys)
+        "pruned_expired": len(expired_keys),
+        "errors": errors
     })
-
-
-@push_bp.route("/api/test-push", methods=["GET", "POST"])
-def test_push():
-    """Manual test endpoint to trigger a push notification immediately."""
-    return cron_push()
