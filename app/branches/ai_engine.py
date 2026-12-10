@@ -24,7 +24,7 @@ def extract_json_payload(raw_text):
     return json.loads(clean)
 
 
-def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_history, exclude_titles):
+def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_history, exclude_titles, chat_history=None):
     global CURRENT_KEY_INDEX, CURRENT_MODEL_INDEX, LAST_RESET_DAY
 
     # Reset pointers back to Key 0, Model 0 once a new 24-hour day starts
@@ -43,7 +43,8 @@ def call_gemini_engine(user_prompt, current_psych_map, checked_movies, vibe_hist
         current_psych_map,
         checked_movies,
         vibe_history,
-        exclude_titles
+        exclude_titles,
+        chat_history=chat_history
     )
 
     headers = {'Content-Type': 'application/json'}

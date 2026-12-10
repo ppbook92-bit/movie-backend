@@ -20,6 +20,7 @@ def chat():
     checked_movies = data.get("checked_movies", [])
     vibe_history = data.get("vibe_history", [])
     exclude_titles = data.get("exclude_titles", [])
+    chat_history = data.get("chat_history", [])
 
     prompt = build_user_task_prompt(user_input)
 
@@ -28,7 +29,8 @@ def chat():
         current_psych_map,
         checked_movies,
         vibe_history,
-        exclude_titles
+        exclude_titles,
+        chat_history=chat_history
     )
 
     if not result:
