@@ -18,6 +18,7 @@ def chat():
     user_input = data.get("user_input", "").strip()
     current_psych_map = data.get("psychological_map", "")
     checked_movies = data.get("checked_movies", [])
+    movie_notes = data.get("movie_notes", {})
     vibe_history = data.get("vibe_history", [])
     exclude_titles = data.get("exclude_titles", [])
     chat_history = data.get("chat_history", [])
@@ -30,7 +31,8 @@ def chat():
         checked_movies,
         vibe_history,
         exclude_titles,
-        chat_history=chat_history
+        chat_history=chat_history,
+        movie_notes=movie_notes
     )
 
     if not result:
