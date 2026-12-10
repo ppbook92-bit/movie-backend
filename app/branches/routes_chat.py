@@ -2,6 +2,7 @@
 from flask import Blueprint, request, jsonify
 from app.branches.prompts import build_user_task_prompt
 from app.branches.ai_engine import call_gemini_engine
+from app.branches.security import check_chat_security
 
 chat_bp = Blueprint("chat", __name__)
 
@@ -9,6 +10,11 @@ chat_bp = Blueprint("chat", __name__)
 @chat_bp.route("/api/chat", methods=["POST"])
 def chat():
     data = request.get_json() or {}
+
+    blocked = check_chat_security(request, data)
+    if blocked:
+        return blocked
+
     user_input = data.get("user_input", "").strip()
     current_psych_map = data.get("psychological_map", "")
     checked_movies = data.get("checked_movies", [])
