@@ -3,6 +3,7 @@ from flask_cors import CORS
 from app.branches.routes_health import health_bp
 from app.branches.routes_push import push_bp
 from app.branches.routes_chat import chat_bp
+from app.branches.routes_media import media_bp
 
 
 def create_app():
@@ -13,5 +14,6 @@ def create_app():
     app.register_blueprint(health_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(chat_bp)
+    app.register_blueprint(media_bp)
 
     return app
