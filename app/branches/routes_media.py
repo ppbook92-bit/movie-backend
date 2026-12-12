@@ -83,19 +83,27 @@ def fetch_justwatch_offers(title, year="", country="IN"):
         if not edges:
             return []
 
-        # Pick best match by title + year
-        best_node = edges[0].get("node") or {}
+        # Strict match: exact normalized title + year within +-1 (never guess a wrong movie)
+        best_node = None
         norm_target = re.sub(r"[^a-z0-9]", "", title.lower())
+        target_year = int(year) if str(year).isdigit() else None
         for edge in edges:
             node = edge.get("node") or {}
             content = node.get("content") or {}
             t = re.sub(r"[^a-z0-9]", "", str(content.get("title") or "").lower())
-            y = str(content.get("originalReleaseYear") or "")
-            if t == norm_target and (not year or y == str(year)):
+            y_raw = str(content.get("originalReleaseYear") or "")
+            y_int = int(y_raw) if y_raw.isdigit() else None
+            if t != norm_target:
+                continue
+            if target_year and y_int and abs(y_int - target_year) <= 1:
                 best_node = node
                 break
-            elif t == norm_target:
+            elif not target_year:
                 best_node = node
+                break
+
+        if not best_node:
+            return {"free": [], "stream": [], "rent": [], "buy": []}
 
         offers = best_node.get("offers") or []
         seen = set()
