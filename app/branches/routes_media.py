@@ -1,12 +1,14 @@
 # Branch: Universal Direct Trailer Resolver + Legal Where-to-Watch (JustWatch GraphQL)
 import re
 import time
+import urllib.parse
 import requests
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, redirect
 
 media_bp = Blueprint("media", __name__)
 
 _MEDIA_CACHE = {}
+_TRAILER_CACHE = {}
 _CACHE_TTL = 60 * 60 * 12  # 12 hours in-memory cache
 
 UA = (
@@ -16,8 +18,7 @@ UA = (
 )
 
 
-def resolve_youtube_trailer(title, year=""):
-    query = f"{title} {year} official trailer".strip()
+def _search_youtube_first_organic(query):
     try:
         r = requests.get(
             "https://www.youtube.com/results",
@@ -26,13 +27,36 @@ def resolve_youtube_trailer(title, year=""):
             timeout=8,
         )
         if r.status_code == 200:
-            ids = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', r.text)
-            for vid in ids:
-                if vid:
-                    return vid
+            # videoRenderer strictly matches organic search videos (skips adSlotRenderer / sponsored ads)
+            organic_ids = re.findall(r'"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"', r.text)
+            if organic_ids:
+                return organic_ids[0]
+            # Fallback if YouTube changes JSON spacing
+            any_ids = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', r.text)
+            if any_ids:
+                return any_ids[0]
     except Exception:
         pass
     return ""
+
+
+def resolve_youtube_trailer(title, year=""):
+    key = f"{title.lower()}|{year}"
+    cached = _TRAILER_CACHE.get(key)
+    if cached and (time.time() - cached["ts"] < _CACHE_TTL):
+        return cached["vid"]
+
+    # Try "<title> <year> trailer" (no "official" requirement so niche/older titles work)
+    q1 = f"{title} {year} trailer".strip()
+    vid = _search_youtube_first_organic(q1)
+
+    # Fallback without year if nothing found
+    if not vid and year:
+        vid = _search_youtube_first_organic(f"{title} trailer".strip())
+
+    if vid:
+        _TRAILER_CACHE[key] = {"ts": time.time(), "vid": vid}
+    return vid
 
 
 def fetch_justwatch_offers(title, year="", country="IN"):
@@ -77,11 +101,11 @@ def fetch_justwatch_offers(title, year="", country="IN"):
             timeout=8,
         )
         if r.status_code != 200:
-            return []
+            return {"free": [], "stream": [], "rent": [], "buy": []}
         data = r.json()
         edges = (((data or {}).get("data") or {}).get("popularTitles") or {}).get("edges") or []
         if not edges:
-            return []
+            return {"free": [], "stream": [], "rent": [], "buy": []}
 
         # Strict match: exact normalized title + year within +-1 (never guess a wrong movie)
         best_node = None
@@ -139,6 +163,22 @@ def fetch_justwatch_offers(title, year="", country="IN"):
         return {"free": [], "stream": [], "rent": [], "buy": []}
 
 
+@media_bp.route("/api/trailer", methods=["GET"])
+def redirect_to_trailer():
+    title = (request.args.get("title") or "").strip()
+    year = (request.args.get("year") or "").strip()
+    if not title:
+        return redirect("https://www.youtube.com", code=302)
+
+    vid = resolve_youtube_trailer(title, year)
+    if vid:
+        return redirect(f"https://www.youtube.com/watch?v={vid}", code=302)
+
+    # Last-resort fallback so user is never stuck on a blank page
+    q = urllib.parse.quote_plus(f"{title} {year} trailer".strip())
+    return redirect(f"https://www.youtube.com/results?search_query={q}", code=302)
+
+
 @media_bp.route("/api/media", methods=["GET"])
 def get_media_info():
     title = (request.args.get("title") or "").strip()
@@ -157,7 +197,6 @@ def get_media_info():
     trailer_id = resolve_youtube_trailer(title, year) if need_trailer else ""
     providers = fetch_justwatch_offers(title, year, country)
 
-    # Fallback to US if no local offers found
     used_country = country
     has_any = isinstance(providers, dict) and any(len(v) > 0 for v in providers.values())
     if not has_any and country != "US":
