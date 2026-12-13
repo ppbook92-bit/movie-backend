@@ -73,7 +73,7 @@ def generate_watch_order_batch(items):
     prompt = (
         "You are a cinema and anime watch-order database. Return ONLY a valid JSON object (no markdown, no extra text) mapping each exact input ID to its watch order. "
         "Rules: 1) If standalone movie or single-season show with no sequels/prequels, map ID to 0. "
-        "2) If part of a series/franchise, map ID to a list of [Title, Year] pairs in watch order from part 1 to last, e.g. [[" + dq + 'Part 1' + dq + ", " + dq + '2001' + dq + "], [" + dq + 'Part 2' + dq + ", " + dq + '2002' + dq + "]]. "
+        "2) If part of a series/franchise, map ID to a list of [Title, Year] pairs in watch order from part 1 to last. "
         "3) Include EVERY input ID in the JSON. No notes, no tags, no summaries. Input list:" + chr(10) + chr(10).join(lines)
     )
     payload = {
