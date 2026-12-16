@@ -26,10 +26,6 @@ FREE_MODELS = [
 PORT = int(os.environ.get("PORT", 10000))
 
 # VAPID Keys for Web Push Notifications
-VAPID_PUBLIC_KEY = os.environ.get(
-    "VAPID_PUBLIC_KEY",
-    "BGOaPRgOaYe3JmZJs8rnLgEWRwfzvOIudCcBC4QtvX2z4pMiuqx9ititfYp5GHKj2TBawBVPIbX928qzTiX-B4g"
-).strip().strip("'\"")
 
 VAPID_PRIVATE_KEY = os.environ.get(
     "VAPID_PRIVATE_KEY",

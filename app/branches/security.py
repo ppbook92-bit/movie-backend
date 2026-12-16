@@ -15,6 +15,8 @@ MAX_INPUT_CHARS = 300      # Cap user prompt length to protect token quota
 # Allowed frontend origins (GitHub Pages + local dev)
 ALLOWED_ORIGIN_PREFIXES = (
     "https://ppbook92-bit.github.io",
+    "https://movie-frontend-main.pages.dev",
+    "https://movie-frontend-1ab.pages.dev",
     "http://localhost",
     "http://127.0.0.1",
     "https://localhost",
